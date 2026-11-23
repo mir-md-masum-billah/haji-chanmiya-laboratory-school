@@ -121,7 +121,7 @@ t("প্রোফাইলে হাজিরার রেকর্ড অ্�
 sec("৬. আর্কাইভ → আনআর্কাইভ, বহিষ্কার ও রোল সরে আসা");
 const dip = sid("দীপ্ত");
 t("আর্কাইভ", (await sa.del(`/api/students/${dip}`)).s === 200);
-t("আর্কাইভ তালিকায় আছে", (await sa.get("/api/students?archived=true&limit=50")).d.items.some((s) => s._id === dip));
+{ const al = (await sa.get("/api/students?archived=true&limit=50")).d.items; t("আর্কাইভ তালিকায় আছে — এবং শুধু আর্কাইভ করা শিক্ষার্থীরাই", al.some((s) => s._id === dip) && al.every((s) => s.archived === true), al.length + " জন"); t("সাধারণ তালিকায় আর্কাইভ করা নেই", !(await sa.get("/api/students?limit=100")).d.items.some((s) => s._id === dip)); }
 t("আনআর্কাইভ (শিক্ষক পারে না → 403)", (await tX.post(`/api/students/${dip}/restore`)).s === 403);
 const rs = await sa.post(`/api/students/${dip}/restore`); t("আনআর্কাইভ (অ্যাডমিন)", rs.s === 200 && rs.d.ok !== false, J(rs));
 const after = (await sa.get(`/api/students/${dip}/profile`)).d.student; t("আবার সক্রিয়, archived=false", after.active === true && !after.archived);

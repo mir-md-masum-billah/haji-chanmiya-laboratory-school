@@ -14,7 +14,7 @@ export const GET = handle(async (req, { params }) => {
   const sp = new URL(req.url).searchParams;
   const filter = {};
   (c.filters || []).forEach((k) => { const v = sp.get(k); if (v !== null && v !== "") filter[k] = v === "true" ? true : v === "false" ? false : (k === "role" && v.includes(",")) ? { $in: v.split(",").slice(0, 8) } : v; });
-  if (c.archive && sp.get("archived") !== "true") filter.archived = { $ne: true };
+  if (c.archive) filter.archived = sp.get("archived") === "true" ? true : { $ne: true }; // আর্কাইভ তালিকায় শুধু আর্কাইভ করা, সাধারণ তালিকায় আর্কাইভ বাদে
   const q = (sp.get("q") || "").trim().slice(0, 60);
   const and = [];
   if (q && c.search?.length) and.push({ $or: c.search.map((f) => ({ [f]: { $regex: esc(q), $options: "i" } })) });
