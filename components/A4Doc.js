@@ -50,6 +50,7 @@ export default function A4Doc({ title, titleEn, docTitle, filename, children, co
   const [zoom, setZoom] = useState(1);
   const box = useRef(null), inner = useRef(null);
   const L = (bn, en) => (lang === "en" ? en : bn);
+  const flow = !multi && !onePage && !luxury; // একাধিক পাতায় ছড়াতে পারে: প্রতি পাতায় ফ্রেম, ওপর-নিচের ফাঁক ও ফুটার
   const sName = schoolNameFor(school, lang);
   useDocTitle(!multi && school ? docName([sName, docTitle || title || filename]) : "");
   useEffect(() => { const f = () => setZoom(Math.min(1, (window.innerWidth - 24) / 794)); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
@@ -85,7 +86,7 @@ export default function A4Doc({ title, titleEn, docTitle, filename, children, co
     </header>
   );
   const footer = (
-    <footer style={{ position: "absolute", left: "14mm", right: "14mm", bottom: "10mm", display: "flex", justifyContent: "space-between", fontSize: 9.5, color: "#64748b", borderTop: "1px solid #e2e8f0", paddingTop: 4 }}>
+    <footer className="a4-foot" style={{ position: "absolute", left: "14mm", right: "14mm", bottom: "10mm", display: "flex", justifyContent: "space-between", fontSize: 9.5, color: "#64748b", borderTop: "1px solid #e2e8f0", paddingTop: 4 }}>
       <span>{footerNote || L("কম্পিউটারে তৈরি নথি", "Computer-generated document")}</span><span>{code}</span>
     </footer>
   );
@@ -96,7 +97,7 @@ export default function A4Doc({ title, titleEn, docTitle, filename, children, co
         <button className="btn-primary !py-2" onClick={printNow} disabled={!school}><Icon name="print" className="h-4 w-4" /> {L("প্রিন্ট / PDF সংরক্ষণ", "Print / Save as PDF")}</button>
       </div>}
       <div className="a4-scroll overflow-x-auto pb-4">
-        <div className="a4-sheet mx-auto bg-white text-slate-900 shadow-lux" style={{ width: "210mm", minHeight: "297mm", ...(onePage ? { height: "296mm", overflow: "hidden" } : {}), padding: "13mm 14mm", zoom, boxSizing: "border-box", position: "relative", fontSize: "13px", lineHeight: 1.55, ...(luxury ? { background: "radial-gradient(circle at 50% 0%, #FFFEF8 0%, #FBF7E8 55%, #F5EDD3 100%)" } : {}) }}>
+        <div className={`a4-sheet mx-auto bg-white${flow ? " a4-flowdoc" : ""} text-slate-900 shadow-lux`} style={{ width: "210mm", minHeight: "297mm", ...(onePage ? { height: "296mm", overflow: "hidden" } : {}), padding: "13mm 14mm", zoom, boxSizing: "border-box", position: "relative", fontSize: "13px", lineHeight: 1.55, ...(luxury ? { background: "radial-gradient(circle at 50% 0%, #FFFEF8 0%, #FBF7E8 55%, #F5EDD3 100%)" } : {}) }}>
           {luxury && <>
             <div style={{ position: "absolute", inset: 0, backgroundImage: LATTICE, opacity: 0.55, pointerEvents: "none" }} />
             <div style={{ position: "absolute", left: "50%", top: "52%", width: "125mm", height: "125mm", transform: "translate(-50%,-50%)", opacity: 0.075, pointerEvents: "none", display: "grid", placeItems: "center" }}>
@@ -105,12 +106,18 @@ export default function A4Doc({ title, titleEn, docTitle, filename, children, co
             <div style={{ position: "absolute", inset: "4.4mm", border: "2.4px solid #0A4435", borderRadius: 6, pointerEvents: "none" }} />
             <Corner style={{ left: "8mm", top: "8mm" }} /><Corner style={{ right: "8mm", top: "8mm", transform: "scaleX(-1)" }} /><Corner style={{ left: "8mm", bottom: "8mm", transform: "scaleY(-1)" }} /><Corner style={{ right: "8mm", bottom: "8mm", transform: "scale(-1,-1)" }} />
           </>}
-          <div style={{ position: "absolute", inset: "6mm", border: "1.2px solid #C49B3F", borderRadius: 4, pointerEvents: "none" }} />
-          <div style={{ position: "absolute", inset: "7.4mm", border: "0.5px solid #E8D08A", pointerEvents: "none" }} />
+          <div className="a4-frame" style={{ position: "absolute", inset: "6mm", border: "1.2px solid #C49B3F", borderRadius: 4, pointerEvents: "none" }} />
+          <div className="a4-frame" style={{ position: "absolute", inset: "7.4mm", border: "0.5px solid #E8D08A", pointerEvents: "none" }} />
           {onePage ? (
             <div ref={box} style={{ height: "calc(296mm - 26mm - 9mm)", overflow: "hidden", position: "relative" }}>
               <div ref={inner}>{header}<main style={{ marginTop: 12, position: "relative" }}>{children}</main></div>
             </div>
+          ) : flow ? (
+            <table className="a4-flow" style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead><tr><td className="a4-sp-top" /></tr></thead>
+              <tfoot><tr><td className="a4-sp-bot" /></tr></tfoot>
+              <tbody><tr><td className="a4-cell" style={{ padding: 0, verticalAlign: "top" }}>{header}<main style={{ marginTop: 16, position: "relative" }}>{children}</main></td></tr></tbody>
+            </table>
           ) : <>{header}<main style={{ marginTop: 16, position: "relative" }}>{children}</main></>}
           {footer}
         </div>

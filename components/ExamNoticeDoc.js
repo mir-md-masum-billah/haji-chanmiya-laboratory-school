@@ -58,7 +58,7 @@ export function AllExamsDoc({ exams, school, back }) {
     <A4Doc school={school} back={back} title={x("সব শ্রেণির পরীক্ষার রুটিন")} docTitle={x("সব শ্রেণির পরীক্ষার রুটিন")} code={L(`মোট ${n(total)} টি বিষয়`, `Total ${total} subjects`)}>
       <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 6 }}>
         <thead><tr>{[["#", 28], [x("পরীক্ষা")], [x("শ্রেণি/শাখা")], [x("বিষয়")], [x("তারিখ")], [x("বার")], [x("সময়")], [x("ফি"), 52]].map(([h, w], i) => <th key={i} style={{ ...th, fontSize: 10.5, width: w }}>{h}</th>)}</tr></thead>
-        <tbody>{body.map(({ e, rows }) => rows.map((r, i) => (
+        {body.map(({ e, rows }) => <tbody key={e._id} className="grp">{rows.map((r, i) => (
           <tr key={`${e._id}-${i}`} style={{ breakInside: "avoid" }}>
             {i === 0 && <td style={{ ...cell, fontWeight: 700 }} rowSpan={rows.length}>{(() => { let k = 0; for (const g of body) { if (g.e === e) break; k += g.rows.length; } return n(k + 1); })()}</td>}
             {i === 0 && <td style={{ ...cell, fontWeight: 700, textAlign: "left" }} rowSpan={rows.length}>{clean(e.name)}{e.session ? ` — ${n(e.session)}` : ""}</td>}
@@ -67,9 +67,9 @@ export function AllExamsDoc({ exams, school, back }) {
             <td style={cell}>{dl(r.date)}</td><td style={cell}>{day(r.date)}</td>
             <td style={cell}>{fmtTime(r.startTime)} – {fmtTime(r.endTime)}</td>
             {i === 0 && <td style={cell} rowSpan={rows.length}>{e.fee > 0 ? money(e.fee) : "—"}</td>}
-          </tr>)))}</tbody>
+          </tr>))}</tbody>)}
       </table>
-      <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 40, fontSize: 11 }}><span style={{ borderTop: "1px solid #64748b", padding: "3px 28px" }}>{x("প্রধান শিক্ষকের স্বাক্ষর")}</span></div>
+      <div className="keep" style={{ display: "flex", justifyContent: "flex-end", marginTop: 40, fontSize: 11 }}><span style={{ borderTop: "1px solid #64748b", padding: "3px 28px" }}>{x("প্রধান শিক্ষকের স্বাক্ষর")}</span></div>
     </A4Doc>
   );
 }

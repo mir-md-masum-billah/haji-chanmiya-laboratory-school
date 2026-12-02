@@ -234,3 +234,19 @@ html { scrollbar-color: var(--sb-thumb) var(--sb-track); }
   .a4-wrap + .a4-wrap { break-before: page; }
   .a4-sheet thead { display: table-header-group; }
 }
+
+/* ---------- একাধিক পাতার নথি: প্রতি পাতায় সোনালি ফ্রেম, ওপর-নিচের ফাঁক, ফুটার; টেবিলের হেডার প্রতি পাতায় ফেরে ---------- */
+.a4-sp-top, .a4-sp-bot { height: 0; padding: 0; }
+@media print {
+  .a4-flowdoc { padding: 0 !important; min-height: 0 !important; height: auto !important; }
+  .a4-flowdoc .a4-frame, .a4-flowdoc .a4-foot { position: fixed !important; }
+  .a4-flowdoc .a4-foot { background: #fff; }
+  .a4-flowdoc .a4-sp-top { height: 15mm; }
+  .a4-flowdoc .a4-sp-bot { height: 21mm; }
+  .a4-flowdoc .a4-cell { padding: 0 14mm !important; }
+  .a4-sheet .a4-flow > tbody > tr, .a4-sheet .a4-flow > tbody > tr > td { break-inside: auto !important; }
+  .a4-flowdoc thead { display: table-header-group; }
+  .a4-flowdoc tfoot { display: table-footer-group; }
+  .a4-flowdoc tbody.grp { break-inside: avoid; page-break-inside: avoid; }
+  .a4-flowdoc .keep { break-inside: avoid; page-break-inside: avoid; }
+}
