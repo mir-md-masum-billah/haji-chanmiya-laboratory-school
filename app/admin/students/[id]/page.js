@@ -10,6 +10,8 @@ import { printUrl } from "@/lib/print";
 import { confirmBox } from "@/components/Dialog";
 import PrintChooser from "@/components/PrintChooser";
 import AttendanceCalendar from "@/components/AttendanceCalendar";
+import { dueTitle } from "@/components/DueList";
+import { todayDhaka } from "@/lib/dates";
 
 const T = { admission: "ভর্তি", promotion: "প্রমোশন", class_change: "শ্রেণি/রোল পরিবর্তন", transferred: "বদলি", expelled: "বহিষ্কার", passed: "পাস করে বের", dropped: "ঝরে পড়া", reactivated: "পুনরায় সক্রিয়" };
 const SL = { active: "সক্রিয়", transferred: "বদলি হয়েছে", expelled: "বহিষ্কৃত", passed: "পাস করেছে", dropped: "ঝরে পড়েছে" };
@@ -31,8 +33,9 @@ export default function Profile({ params }) {
   const offered = subs.filter((o) => !o.classes?.length || o.classes.includes(s.class));
   const isOn = (o) => (o.type === "optional" ? mySubs.includes(o._id) : !off.includes(String(o._id)));
   const canSub = can("students.write") || me.role === "teacher";
+  const dues = (d.invoices || []).filter((i) => i.due > 0.005), canCash = can("fees.collect") && (s.status || "active") === "active" && !s.archived;
 
-  async function act(method, url, body, msg, after) { setBusy(true); setMErr(""); const r = await api(method, url, body); setBusy(false); if (!r.ok) { setMErr(r.d.error || x("সমস্যা হয়েছে")); return false; } setModal(null); flash(msg(r.d)); after?.(); load(); return true; }
+  async function act(method, url, body, msg, after) { setBusy(true); setMErr(""); const r = await api(method, url, body); setBusy(false); if (!r.ok) { setMErr(r.d.error || x("সমস্যা হয়েছে")); return false; } setModal(null); flash(msg(r.d)); after?.(r.d); load(); return true; }
   async function uploadDoc(e) {
     e.preventDefault(); const file = form.file; if (!file || !form.name) return setMErr(x("নাম ও ফাইল দিন"));
     setBusy(true); setMErr(""); const fd = new FormData(); fd.append("file", file);
@@ -65,6 +68,11 @@ export default function Profile({ params }) {
         </div>
       </div>
 
+      <div className="card"><div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">{x("বকেয়া ফি")}</h2>{dues.length > 0 && <span className="font-bold text-red-600">{x("মোট বকেয়া")} {money(dues.reduce((t, i) => t + i.due, 0))}</span>}</div>
+        {dues.length === 0 ? <p className="text-sm text-brand">{x("কোনো বকেয়া নেই")}</p> : <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-sm"><thead><tr>{[x("বিবরণ"), x("ধার্য"), x("জমা"), x("বকেয়া"), ""].map((h, hi) => <th key={hi} className="py-1.5 pr-2 text-left font-semibold text-slate-500">{h}</th>)}</tr></thead>
+          <tbody>{dues.map((i) => <tr key={i._id} className="border-t border-slate-100"><td className="py-2 pr-2">{dueTitle(i, x, n)}<span className="block text-xs text-slate-500">{i.invoiceNo}{i.category === "exam" ? ` · ${x("পরীক্ষা ফি")}` : ""}{i.discount ? ` · ${x("ছাড় {0}", money(i.discount))}` : ""}</span></td><td className="pr-2">{money(i.obligation)}</td><td className="pr-2">{money(i.paid)}</td><td className="pr-2 font-bold text-red-600">{money(i.due)}</td>
+            <td className="whitespace-nowrap text-right print:hidden">{canCash && <button className="btn-gold !px-3 !py-1.5" onClick={() => { setMErr(""); setForm({ invoice: i._id, label: dueTitle(i, x, n), due: i.due, amount: i.due, date: todayDhaka() }); setModal("cash"); }}>{x("ক্যাশ নিন")}</button>}</td></tr>)}</tbody></table></div>}</div>
+
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="card"><div className="mb-2 flex items-center justify-between gap-2"><h2 className="font-bold">{x("পেমেন্ট ইতিহাস")}</h2><button className="btn-ghost !py-1.5 print:hidden" onClick={() => printUrl(`/admin/students/${id}/print?parts=pay`)}>{x("সব একসাথে")}</button></div>
           {(d.payments || []).length === 0 ? <p className="text-sm text-slate-500">{x("কোনো পেমেন্ট নেই")}</p> : <div className="overflow-x-auto"><table className="w-full text-sm"><tbody>{d.payments.map((p) => <tr key={p._id} className="border-b border-slate-100 last:border-0"><td className="py-1.5 pr-2 text-slate-500">{date(p.date)}</td><td className="pr-2">{p.invoice?.title ? x(p.invoice.title) : ""}<span className="block text-xs text-slate-500">{p.receiptNo}</span></td><td className="pr-2 font-semibold">{p.type === "refund" ? "−" : ""}{money(p.amount)}</td><td className="text-right print:hidden"><button className="font-semibold text-brand underline decoration-gold underline-offset-4" onClick={() => printUrl(`/admin/receipt/${p._id}`)}>{x("স্লিপ প্রিন্ট")}</button></td></tr>)}</tbody></table></div>}</div>
@@ -84,6 +92,12 @@ export default function Profile({ params }) {
         <div><label className="label">{x("কারণ")} {form.type !== "passed" && x("(আবশ্যক)")}</label><input className="input" onChange={(e) => setForm({ ...form, reason: e.target.value })} /></div>
         {form.type === "transferred" && <div><label className="label">{x("নতুন স্কুল")}</label><input className="input" onChange={(e) => setForm({ ...form, toSchool: e.target.value })} /></div>}
         {mErr && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{mErr}</p>}<button className="btn-primary w-full" disabled={busy}>{x("নিশ্চিত করুন")}</button></form></Modal>}
+      {modal === "cash" && <Modal title={x("ক্যাশে বকেয়া গ্রহণ")} onClose={() => setModal(null)}><form className="space-y-3" onSubmit={(e) => { e.preventDefault(); act("POST", "/api/payments/cash", { student: id, invoice: form.invoice, amount: form.amount, date: form.date, note: form.note }, (r) => x("✅ রসিদ {0}", r.receiptNo), (r) => window.open(`/admin/receipt/${r.id}`, "_blank")); }}>
+        <p className="font-semibold">{s.name} — {form.label}</p><p className="text-sm text-slate-600">{x("বকেয়া: {0}", money(form.due))}</p>
+        <div><label className="label">{x("টাকা")}</label><input type="number" step="0.01" min="0.01" max={form.due} required className="input" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></div>
+        <div><label className="label">{x("তারিখ")}</label><input type="date" required max={todayDhaka()} className="input" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></div>
+        <div><label className="label">{x("নোট (ঐচ্ছিক)")}</label><input className="input" onChange={(e) => setForm({ ...form, note: e.target.value })} /></div>
+        {mErr && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{mErr}</p>}<button className="btn-primary w-full" disabled={busy}>{busy ? x("অপেক্ষা করুন...") : x("ক্যাশ গ্রহণ নিশ্চিত করুন")}</button></form></Modal>}
       {modal === "doc" && <Modal title={x("কাগজ যোগ করুন")} onClose={() => setModal(null)}><form className="space-y-3" onSubmit={uploadDoc}>
         <div><label className="label">{x("কাগজের নাম (যেমন: জন্মনিবন্ধন)")}</label><input required className="input" onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
         <div><label className="label">{x("ফাইল (JPG/PNG/PDF, ≤৪MB)")}</label><input required type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setForm({ ...form, file: e.target.files[0] })} /></div>

@@ -17,8 +17,12 @@ export const GET = handle(async (req) => {
   const sp = new URL(req.url).searchParams;
   const m = { status: sp.get("status") || "open" };
   if (sp.get("category")) m.category = sp.get("category");
-  if (sp.get("year")) m.year = Number(sp.get("year"));
-  if (sp.get("month")) m.month = Number(sp.get("month"));
+  // পিরিয়ড ছাড়া ইনভয়েসে (যেমন পরীক্ষা ফি) year/month থাকে না — তাই তৈরির তারিখ (ঢাকা, UTC+6) দিয়েও বছর/মাসের ফিল্টারে ধরা হয়, নইলে বকেয়া তালিকা থেকে বাদ পড়ত
+  const Y = Number(sp.get("year")) || 0, M = Number(sp.get("month")) || 0;
+  if (Y) {
+    const off = 6 * 3600 * 1000, from = Date.UTC(Y, M ? M - 1 : 0, 1) - off, to = (M ? Date.UTC(Y, M, 1) : Date.UTC(Y + 1, 0, 1)) - off;
+    m.$or = [{ year: Y, ...(M ? { month: M } : {}) }, { year: null, createdAt: { $gte: new Date(from), $lt: new Date(to) } }];
+  } else if (M) m.month = M;
   if (sp.get("student") && isId(sp.get("student"))) m.student = new mongoose.Types.ObjectId(sp.get("student"));
   const sm = {};
   if (sp.get("class")) sm["s.class"] = sp.get("class");

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import useSettings from "@/hooks/useSettings";
 import useMe from "@/hooks/useMe";
 import { printUrl } from "@/lib/print";
@@ -10,6 +10,8 @@ import { useLang } from "@/components/LangProvider";
 import { todayDhaka, yearDhaka, monthDhaka } from "@/lib/dates";
 import Loader from "@/components/Loader";
 import { promptBox } from "@/components/Dialog";
+import StudentPicker from "@/components/StudentPicker";
+import DueList from "@/components/DueList";
 
 const F = ({ l, children }) => <div><label className="label">{l}</label>{children}</div>;
 
@@ -21,7 +23,7 @@ export default function Fees() {
   const [f, setF] = useState({ class: "", month: "", year: String(yearDhaka()), outstanding: true, q: "" }); const [dq, setDq] = useState("");
   const [loading, setLoading] = useState(true); const [err, setErr] = useState(""); const [toast, setToast] = useState("");
   const [modal, setModal] = useState(null); const [form, setForm] = useState({}); const [mErr, setMErr] = useState(""); const [busy, setBusy] = useState(false);
-  const [students, setStudents] = useState([]); const [chan, setChan] = useState(""); const [cashInv, setCashInv] = useState([]);
+  const [chan, setChan] = useState(""); const [cashInv, setCashInv] = useState([]);
   const flash = (m) => { setToast(m); setTimeout(() => setToast(""), 3000); };
 
   useEffect(() => { const t = setTimeout(() => setDq(f.q), 350); return () => clearTimeout(t); }, [f.q]);
@@ -36,16 +38,23 @@ export default function Fees() {
     setLoading(false);
   }, [tab, page, dq, f.class, f.month, f.year, f.outstanding, chan]);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { api("GET", "/api/students?limit=1000&active=true").then((r) => r.ok && setStudents(r.d.items)); }, []);
 
   if (!st || !me) return <Loader compact label={x("লোড হচ্ছে...")} />;
   const can = (p) => me.perms.includes(p);
-  const open = (type, init = {}) => { setMErr(""); setForm(init); setModal(type); };
+  const open = (type, init = {}) => { setMErr(""); setForm(init); setCashInv([]); lastPick.current = ""; setModal(type); };
   async function submit(e, method, url, body, okMsg, after) {
     e.preventDefault(); setBusy(true); setMErr("");
     const r = await api(method, url, body); setBusy(false);
     if (!r.ok) return setMErr(r.d.error || x("সমস্যা হয়েছে"));
     setModal(null); flash(okMsg(r.d)); after?.(r.d); load();
+  }
+  const lastPick = useRef("");
+  async function pickStudent(v) {
+    lastPick.current = v;
+    setForm((o) => ({ ...o, student: v, invoice: "" })); setCashInv([]);
+    if (!v) return;
+    const r = await api("GET", `/api/invoices?student=${v}&outstanding=true&limit=100`);
+    if (lastPick.current === v && r.ok) setCashInv(r.d.items); // দ্রুত অন্য শিক্ষার্থী বাছলে পুরনো উত্তর বসবে না
   }
   const ask = async (msg, method, url, ok) => { const reason = await promptBox(msg, { danger: true }); if (!reason) return; const r = await api(method, url, { reason }); if (!r.ok) return flash(r.d.error || x("সমস্যা হয়েছে")); flash(ok); load(); };
 
@@ -108,9 +117,10 @@ export default function Fees() {
         {mErr && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{mErr}</p>}<button className="btn-primary w-full" disabled={busy}>{busy ? x("অপেক্ষা করুন...") : x("পেমেন্ট নিশ্চিত করুন")}</button></form></Modal>}
 
       {modal === "cash" && <Modal title={x("ক্যাশ পেমেন্ট গ্রহণ")} onClose={() => setModal(null)}><form className="space-y-3" onSubmit={(e) => submit(e, "POST", "/api/payments/cash", { student: form.student, invoice: form.invoice || undefined, category: form.category, period: form.category === "tuition" ? form.period : "", amount: form.amount, date: form.date, note: form.note }, (d) => x("✅ ইনভয়েস {0}", d.receiptNo), (d) => window.open(`/admin/receipt/${d.id}`, "_blank"))}>
-        <F l={x("শিক্ষার্থী")}><select required className="input" value={form.student} onChange={async (e) => { const v = e.target.value; setForm({ ...form, student: v, invoice: "" }); setCashInv([]); if (v) { const r = await api("GET", `/api/invoices?student=${v}&outstanding=true&limit=100`); if (r.ok) setCashInv(r.d.items); } }}><option value="">{x("— বাছাই করুন —")}</option>{students.map((s) => <option key={s._id} value={s._id}>{s.name} ({x(s.class)}-{n(s.roll)}) · {s.studentId}</option>)}</select></F>
-        <F l={x("কোন ফি")}><select className="input" value={form.invoice} onChange={(e) => { const inv = cashInv.find((i) => i._id === e.target.value); setForm({ ...form, invoice: e.target.value, amount: inv ? inv.due : form.amount }); }}><option value="">{x("নতুন ফি (নিচের ধরন অনুযায়ী)")}</option>{cashInv.map((i) => <option key={i._id} value={i._id}>{x(i.title)} — {x("বকেয়া {0}", money(i.due))}</option>)}</select></F>
-        {!form.invoice && <><F l={x("পেমেন্টের ধরন")}><select className="input" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{Object.entries(feeCats).filter(([k]) => k !== "fine").map(([k, v]) => <option key={k} value={k}>{x(v)}</option>)}</select></F>
+        <StudentPicker classes={st.classes} value={form.student} onChange={pickStudent} />
+        {form.student && <DueList items={cashInv} picked={form.invoice} onPick={(i) => setForm({ ...form, invoice: form.invoice === i._id ? "" : i._id, amount: form.invoice === i._id ? "" : i.due })} />}
+        {form.student && !form.invoice && <>{cashInv.length > 0 && <p className="text-sm text-slate-600">{x("উপরের কোনো বকেয়া না বেছে নতুন ফি নিতে চাইলে নিচে ধরন দিন")}</p>}
+          <F l={x("পেমেন্টের ধরন")}><select className="input" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{Object.entries(feeCats).filter(([k]) => k !== "fine").map(([k, v]) => <option key={k} value={k}>{x(v)}</option>)}</select></F>
           {form.category === "tuition" && <F l={x("মাস")}><input type="month" required className="input" value={form.period} onChange={(e) => setForm({ ...form, period: e.target.value })} /></F>}</>}
         <F l={x("টাকার পরিমাণ")}><input type="number" step="0.01" min="0.01" required className="input" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></F>
         <F l={x("তারিখ")}><input type="date" required max={todayDhaka()} className="input" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></F>
@@ -139,7 +149,8 @@ export default function Fees() {
         {mErr && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{mErr}</p>}<button className="btn-primary w-full" disabled={busy}>{busy ? x("তৈরি হচ্ছে...") : x("ইনভয়েস তৈরি করুন")}</button></form></Modal>}
 
       {modal === "new" && <Modal title={x("নতুন ইনভয়েস")} onClose={() => setModal(null)}><form className="space-y-3" onSubmit={(e) => submit(e, "POST", "/api/invoices", form, (d) => x("✅ {0}", d.invoiceNo))}>
-        <F l={x("শিক্ষার্থী")}><select required className="input" onChange={(e) => setForm({ ...form, student: e.target.value })}><option value="">{x("— বাছাই করুন —")}</option>{students.map((s) => <option key={s._id} value={s._id}>{s.name} ({x(s.class)}-{n(s.roll)})</option>)}</select></F>
+        <StudentPicker classes={st.classes} value={form.student} onChange={pickStudent} />
+        {form.student && <DueList items={cashInv} />}
         <F l={x("ধরন")}><select className="input" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{Object.entries(feeCats).map(([k, v]) => <option key={k} value={k}>{x(v)}</option>)}</select></F>
         <F l={x("বিবরণ")}><input className="input" onChange={(e) => setForm({ ...form, title: e.target.value })} /></F>
         <F l={x("মাস (মাসিক বেতনে আবশ্যক)")}><input type="month" className="input" value={form.period} onChange={(e) => setForm({ ...form, period: e.target.value })} /></F>
