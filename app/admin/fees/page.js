@@ -24,6 +24,7 @@ export default function Fees() {
   const [loading, setLoading] = useState(true); const [err, setErr] = useState(""); const [toast, setToast] = useState("");
   const [modal, setModal] = useState(null); const [form, setForm] = useState({}); const [mErr, setMErr] = useState(""); const [busy, setBusy] = useState(false);
   const [chan, setChan] = useState(""); const [cashInv, setCashInv] = useState([]);
+  const lastPick = useRef(""); // হুক অবশ্যই কোনো early return-এর আগে থাকতে হয়
   const flash = (m) => { setToast(m); setTimeout(() => setToast(""), 3000); };
 
   useEffect(() => { const t = setTimeout(() => setDq(f.q), 350); return () => clearTimeout(t); }, [f.q]);
@@ -48,7 +49,6 @@ export default function Fees() {
     if (!r.ok) return setMErr(r.d.error || x("সমস্যা হয়েছে"));
     setModal(null); flash(okMsg(r.d)); after?.(r.d); load();
   }
-  const lastPick = useRef("");
   async function pickStudent(v) {
     lastPick.current = v;
     setForm((o) => ({ ...o, student: v, invoice: "" })); setCashInv([]);

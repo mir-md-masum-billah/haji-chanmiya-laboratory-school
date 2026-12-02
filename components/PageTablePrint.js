@@ -6,7 +6,7 @@ import { useLang } from "./LangProvider";
 import { printList } from "@/lib/listprint";
 
 // যে পেজে নিজস্ব প্রিন্ট বাটন নেই কিন্তু তালিকা/টেবিল আছে (ফি, ছুটি, আবেদন, পেমেন্ট যাচাই, হিসাব ইত্যাদি) — সেখানে এক বাটনেই বর্তমান তালিকা A4 তে প্রিন্ট
-const SKIP = /\/(print|receipt|admit|card|merit|class-all|print-list|promotion|results)(\/|$)/;
+const SKIP = /\/(print|receipt|admit|card|merit|class-all|print-list|promotion|results|exams)(\/|$)/;
 export default function PageTablePrint() {
   const { x } = useLang(); const path = usePathname(); const [show, setShow] = useState(false);
   useEffect(() => {

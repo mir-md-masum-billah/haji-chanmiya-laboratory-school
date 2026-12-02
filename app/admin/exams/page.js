@@ -9,6 +9,7 @@ import { useLang } from "@/components/LangProvider";
 import { confirmBox } from "@/components/Dialog";
 import { fmtTime } from "@/components/AdmitCardView";
 import { todayDhaka } from "@/lib/dates";
+import { printUrl } from "@/lib/print";
 
 const F = ({ l, children, className }) => <div className={className}><label className="label">{l}</label>{children}</div>;
 const emptyRow = () => ({ subject: "", date: "", startTime: "10:00", endTime: "12:00" });
@@ -63,10 +64,10 @@ export default function Exams() {
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center gap-3"><h1 className="mr-auto text-3xl text-brand-dark">{x("পরীক্ষার নোটিশ")}</h1><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={arch} onChange={(e) => { setArch(e.target.checked); setPage(1); }} /> {x("সরানো নোটিশ দেখুন")}</label><button className="btn-primary" onClick={openNew}>{x("+ নতুন নোটিশ")}</button></div>
+      <div className="mb-4 flex flex-wrap items-center gap-3"><h1 className="mr-auto text-3xl text-brand-dark">{x("পরীক্ষার নোটিশ")}</h1><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={arch} onChange={(e) => { setArch(e.target.checked); setPage(1); }} /> {x("সরানো নোটিশ দেখুন")}</label><button className="btn-ghost" onClick={() => printUrl("/exam-notice/all")}>{x("তালিকা প্রিন্ট")}</button><button className="btn-primary" onClick={openNew}>{x("+ নতুন নোটিশ")}</button></div>
       {err && <p className="mb-3 rounded-lg bg-red-50 p-3 text-red-700">{err}</p>}
       <div className="card overflow-x-auto !p-0"><table className="w-full min-w-[760px]"><thead><tr>{["পরীক্ষা", "শ্রেণি/শাখা", "তারিখ", "বিষয়", "ফি", ""].map((h, i) => <th key={i} className="th">{x(h)}</th>)}</tr></thead>
-        <tbody>{d?.items.map((e) => { const ds = e.schedule.map((r) => r.date).sort(); return <tr key={e._id}><td className="td font-semibold">{e.name}<span className="block text-xs font-normal text-slate-500">{e.createdByName}</span>{ds.length > 0 && ds[ds.length - 1] < todayDhaka() && <span className="mt-1 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-xs font-normal text-slate-600">{x("পরীক্ষা শেষ")}</span>}</td><td className="td">{x(e.class)}{e.section ? ` (${e.section})` : ` — ${x("সব শাখা")}`}</td><td className="td whitespace-nowrap">{date(ds[0])}{ds.length > 1 && ` → ${date(ds[ds.length - 1])}`}</td><td className="td">{x("{0} টি", e.schedule.length)}</td><td className="td">{e.fee > 0 ? money(e.fee) : "—"}</td>
+        <tbody>{d?.items.map((e) => { const ds = e.schedule.map((r) => r.date).sort(); return <tr key={e._id}><td className="td font-semibold">{e.name}{ds.length > 0 && ds[ds.length - 1] < todayDhaka() && <span className="mt-1 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-xs font-normal text-slate-600">{x("পরীক্ষা শেষ")}</span>}</td><td className="td">{x(e.class)}{e.section ? ` (${e.section})` : ` — ${x("সব শাখা")}`}</td><td className="td whitespace-nowrap">{date(ds[0])}{ds.length > 1 && ` → ${date(ds[ds.length - 1])}`}</td><td className="td">{x("{0} টি", e.schedule.length)}</td><td className="td">{e.fee > 0 ? money(e.fee) : "—"}</td>
           <td className="td whitespace-nowrap text-right"><Link target="_blank" href={`/exam-notice/${e._id}`} className="mr-3 font-semibold text-brand">{x("PDF/প্রিন্ট")}</Link><button className="mr-3 font-semibold text-slate-700" onClick={() => openCards(e)}>{x("প্রবেশপত্র")}</button>{arch ? <button className="font-semibold text-brand" onClick={() => restore(e)}>{x("ফিরিয়ে আনুন")}</button> : <><button className="mr-3 font-semibold text-slate-700" onClick={() => sync(e)}>{x("নতুনদের যোগ")}</button><button className="mr-3 font-semibold text-slate-700" onClick={() => openEdit(e)}>{x("সম্পাদনা")}</button><button className="font-semibold text-red-600" onClick={() => del(e)}>{x("মুছুন / সরান")}</button></>}</td></tr>; })}
           {d && d.items.length === 0 && <tr><td className="td py-10 text-center text-slate-500" colSpan={6}>{arch ? x("কোনো সরানো নোটিশ নেই") : x("কোনো নোটিশ নেই")}</td></tr>}</tbody></table></div>
       {d && <Pager page={page} pages={d.pages} total={d.total} setPage={setPage} />}
